@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Grievance | Grievance-System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html">Submit</a>
+        <a href="track.html">Track Status</a>
+        <a href="admin.html">Admin</a>
+    </nav>
+
+    <div class="container">
+        <h2>Raise a Grievance</h2>
+        <p class="subtitle">Please provide details about your issue.</p>
+        
+        <input type="text" id="userName" placeholder="Full Name">
+        <textarea id="complaintText" rows="5" placeholder="Describe your complaint in detail..."></textarea>
+        
+        <div id="errorBox" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 15px; font-weight: 600; display: none;"></div>
+
+        <button id="submitBtn">Submit Complaint</button>
+        
+        <div id="msg" style="margin-top: 20px; font-weight: 600; line-height: 1.5;"></div>
+    </div>
+
+    <script type="module">
+        import { db } from './firebase.js';
+        import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+
+        const submitBtn = document.getElementById('submitBtn');
+        const msgDiv = document.getElementById('msg');
+        const errorBox = document.getElementById('errorBox');
+
+        submitBtn.onclick = async () => {
+            const name = document.getElementById('userName').value.trim();
+            const text = document.getElementById('complaintText').value.trim();
+
+            // Reset UI states
+            errorBox.style.display = "none";
+            msgDiv.innerHTML = "";
+
+            // --- 🛠️ 1. INLINE VALIDATION ---
+            if(!name) {
+                errorBox.innerText = "⚠ Please enter your name.";
+                errorBox.style.display = "block";
+                return;
+            }
+            if(text.length < 10) {
+                errorBox.innerText = "⚠ Complaint is too short (min. 10 characters).";
+                errorBox.style.display = "block";
+                return;
+            }
+
+            // Disable button
+            submitBtn.disabled = true;
+            submitBtn.innerText = "Processing...";
+
+            const trackId = Math.floor(100000 + Math.random() * 900000).toString();
+
+            try {
+                // --- ☁️ 2. FIREBASE UPLOAD ---
+                await addDoc(collection(db, "complaints"), {
+                    name: name,
+                    complaint: text,
+                    status: "Pending",
+                    trackId: trackId,
+                    createdAt: serverTimestamp()
+                });
+
+                // Success UI
+                msgDiv.innerHTML = `
+                    <div style="background: #d1fae5; padding: 15px; border-radius: 12px; border: 1px solid #10b981; color: #065f46;">
+                        ✅ Complaint Logged Successfully!<br>
+                        <span style="font-size: 0.8rem;">Your Tracking ID:</span><br>
+                        <strong style="font-size: 1.5rem; color: #4f46e5;">${trackId}</strong><br>
+                        <small>Please save this ID to track your status.</small>
+                    </div>
+                `;
+                
+                // Clear inputs
+                document.getElementById('userName').value = "";
+                document.getElementById('complaintText').value = "";
+
+            } catch (e) { 
+                console.error(e);
+                errorBox.innerText = "❌ Database error. Check your connection.";
+                errorBox.style.display = "block";
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Submit Complaint";
+            }
+        };
+    </script>
+</body>
+</html>

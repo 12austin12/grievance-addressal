@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Status | Grievance-System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <a href="index.html">Submit</a>
+        <a href="track.html">Track Status</a>
+        <a href="admin.html">Admin</a>
+    </nav>
+
+    <div class="container">
+        <h2>Track Complaint</h2>
+        <p class="subtitle">Enter your 6-digit tracking ID.</p>
+        
+        <input type="text" id="trackInput" placeholder="Enter ID (e.g. 123456)">
+        
+        <div id="errorBox" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 15px; font-weight: 600; display: none;"></div>
+        
+        <button id="trackBtn">Search Ticket</button>
+
+        <div id="result" style="display:none; margin-top: 30px; text-align: left; padding-top: 20px; border-top: 1px solid #eee;">
+            <p><strong>User:</strong> <span id="resName"></span></p>
+            <p><strong>Status:</strong> <span id="resStatus" class="status-pill"></span></p>
+            <p style="margin-top:10px;"><strong>Issue:</strong><br><span id="resText" style="color:#4b5563;"></span></p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db } from './firebase.js';
+        import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+
+        const trackBtn = document.getElementById('trackBtn');
+        const errorBox = document.getElementById('errorBox');
+        const resultDiv = document.getElementById('result');
+
+        trackBtn.onclick = async () => {
+            const trackId = document.getElementById('trackInput').value.trim();
+            
+            // Reset UI
+            errorBox.style.display = "none";
+            resultDiv.style.display = "none";
+
+            if (!trackId) {
+                errorBox.innerText = "⚠ Please enter a Tracking ID.";
+                errorBox.style.display = "block";
+                return;
+            }
+
+            trackBtn.disabled = true;
+            trackBtn.innerText = "Searching...";
+
+            try {
+                const q = query(collection(db, "complaints"), where("trackId", "==", trackId));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    querySnapshot.forEach((doc) => {
+                        const data = doc.data();
+                        document.getElementById('resName').innerText = data.name;
+                        document.getElementById('resText').innerText = data.complaint;
+                        
+                        const statusEl = document.getElementById('resStatus');
+                        statusEl.innerText = data.status;
+                        // Applies .status-pill and .status-pending or .status-resolved
+                        statusEl.className = `status-pill status-${data.status.toLowerCase()}`;
+                        
+                        resultDiv.style.display = 'block';
+                    });
+                } else {
+                    errorBox.innerText = "❌ Ticket ID not found. Please check and try again.";
+                    errorBox.style.display = "block";
+                }
+            } catch (e) {
+                console.error(e);
+                errorBox.innerText = "❌ Connection error. Try again.";
+                errorBox.style.display = "block";
+            } finally {
+                trackBtn.disabled = false;
+                trackBtn.innerText = "Search Ticket";
+            }
+        };
+
+        // Allow pressing Enter to search
+        document.getElementById('trackInput').addEventListener("keypress", (e) => {
+            if (e.key === "Enter") trackBtn.click();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Grievance-System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Compact Admin Container */
+        .container.admin-container {
+            max-width: 400px; /* Smaller initial size for login */
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 2rem;
+        }
+
+        /* Login Section Tweaks */
+        .login-box {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        #passInput {
+            text-align: center;
+            letter-spacing: 4px;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            padding: 10px;
+        }
+
+        .error-msg { 
+            color: #ef4444; 
+            font-size: 0.8rem; 
+            margin-bottom: 12px; 
+            display: none; 
+            font-weight: 600;
+        }
+
+        /* Table Action Buttons */
+        .action-btn {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            width: auto;
+            min-width: 80px;
+            border-radius: 6px;
+        }
+
+        /* Ensure table doesn't feel cramped when expanded */
+        table {
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="index.html">Submit</a>
+        <a href="track.html">Track Status</a>
+        <a href="admin.html">Admin</a>
+    </nav>
+
+    <div class="container admin-container" id="mainContainer">
+        <h2>Admin Access</h2>
+        
+        <div id="loginSection" class="login-box">
+            <p class="subtitle" style="margin-bottom: 1.5rem;">Secure management portal</p>
+            <input type="password" id="passInput" placeholder="••••••••">
+            <div id="error" class="error-msg">❌ Incorrect Password!</div>
+            <button id="loginBtn">Unlock Dashboard</button>
+        </div>
+
+        <div id="adminContent" style="display: none;">
+            <p class="subtitle">Manage and resolve user grievances.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>User</th>
+                        <th>Issue</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db } from './firebase.js';
+        import { collection, onSnapshot, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+
+        const ADMIN_PASSWORD = "admin123";
+
+        const loginSection = document.getElementById('loginSection');
+        const adminContent = document.getElementById('adminContent');
+        const passInput = document.getElementById('passInput');
+        const loginBtn = document.getElementById('loginBtn');
+        const errorMsg = document.getElementById('error');
+        const mainContainer = document.getElementById('mainContainer');
+
+        // --- 1. LOGIN LOGIC ---
+        loginBtn.onclick = () => {
+            if (passInput.value === ADMIN_PASSWORD) {
+                // Success: Transform UI
+                loginSection.style.display = 'none';
+                adminContent.style.display = 'block';
+                mainContainer.style.maxWidth = '1000px'; // Expand for table
+                mainContainer.style.padding = '2.5rem'; 
+                startRealtimeUpdates();
+            } else {
+                // Failure: Visual feedback
+                errorMsg.style.display = 'block';
+                passInput.style.borderColor = '#ef4444';
+                passInput.value = "";
+                passInput.focus();
+            }
+        };
+
+        passInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") loginBtn.click();
+        });
+
+        // --- 2. REAL-TIME DATA LOGIC ---
+        function startRealtimeUpdates() {
+            const tbody = document.getElementById('tableBody');
+            const q = query(collection(db, "complaints"), orderBy("createdAt", "desc"));
+
+            onSnapshot(q, (snapshot) => {
+                tbody.innerHTML = "";
+                snapshot.forEach((s) => {
+                    const d = s.data();
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>#${d.trackId}</td>
+                        <td><b>${d.name}</b></td>
+                        <td>${d.complaint}</td>
+                        <td><span class="status-pill status-${d.status.toLowerCase()}">${d.status}</span></td>
+                        <td>${d.status === 'Pending' ? 
+                            `<button class="action-btn" onclick="resolveDoc('${s.id}')">Resolve</button>` : 
+                            '<span style="color:#10b981; font-weight:bold;">✅</span>'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        }
+
+        // --- 3. RESOLVE LOGIC ---
+        window.resolveDoc = async (id) => {
+            if(confirm("Confirm: Has this issue been resolved?")) {
+                const docRef = doc(db, "complaints", id);
+                await updateDoc(docRef, { status: "Resolved" });
+            }
+        };
+    </script>
+</body>
+</html>
